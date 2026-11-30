@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// The vehicle pass's material draws, kept apart so a test can record them without a GPU.
+pub(super) mod vehicle;
+
 const MAX_TRACE_PIXELS: f32 = 960.0 * 540.0;
 /// The low quality's ray budget: a quarter of the high one's, at a quarter of the picture.
 const MAX_TRACE_PIXELS_LOW: f32 = 480.0 * 270.0;
@@ -158,7 +161,7 @@ impl Pipelines {
                     buffers: &[mx::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex>() as u64,
                         step_mode: mx::VertexStepMode::Vertex,
-                        attributes: &mx::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+                        attributes: &mx::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Snorm8x4],
                     }],
                 },
                 primitive: one_sided_primitive(cull),
@@ -203,7 +206,7 @@ impl Pipelines {
                             buffers: &[mx::VertexBufferLayout {
                                 array_stride: std::mem::size_of::<Vertex>() as u64,
                                 step_mode: mx::VertexStepMode::Vertex,
-                                attributes: &mx::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2],
+                                attributes: &mx::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Snorm8x4],
                             }],
                         },
                         primitive,
@@ -732,25 +735,14 @@ impl Renderer {
                 ground: pipelines.vehicle_view.index(),
                 ..scene.frame_heap
             };
-            if !omsi_cfg::flags::OMSI_NO_PUDDLE_VEHICLE.is_set() {
-                if let Some(first) = vehicle_batches.first() {
-                    let binding = &scene.materials[first.material as usize].binding;
-                    let slots = scene.material_table.immediates(binding);
-                    pass.set_immediates(0, bytemuck::cast_slice(&slots));
-                    pass.set_immediates(FrameHeap::OFFSET, bytemuck::bytes_of(&heap));
-                    pass.set_pipeline(&pipelines.chassis);
-                    pass.draw(0..6, 0..origins.len() as u32);
-                }
-                encode_batches_in(
-                    &mut pass,
-                    scene,
-                    &heap,
-                    &vehicle_batches,
-                    |_| true,
-                    |b| b.pipe as u16,
-                    |pipe| &pipelines.vehicle[pipe as usize],
-                );
-            }
+            vehicle::encode(
+                &mut pass,
+                pipelines,
+                scene,
+                &vehicle_batches,
+                origins.len() as u32,
+                &heap,
+            );
         }
         let copy = |texture| mx::TexelCopyTextureInfo {
             texture,
@@ -1104,6 +1096,7 @@ mod tests {
         let mesh = r.add_mesh(
             scene,
             &MeshData {
+                wire_wind: Vec::new(),
                 positions: positions.map(Vec3::from).to_vec(),
                 normals: vec![normal; 4],
                 uvs: vec![

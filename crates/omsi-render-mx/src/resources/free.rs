@@ -77,6 +77,7 @@ impl Renderer {
         m.ranges.clear();
         m.bounds_center = Vec3::ZERO;
         m.bounds_radius = 0.0;
+        m.has_wire_wind = false;
         Self::mesh_slot_replaced(scene, id);
     }
 
@@ -234,6 +235,11 @@ impl Renderer {
         inst.base = scene.instances[into].base;
         scene.instances[into] = inst;
         scene.bounds_users_stale = true;
+        if scene.active_film_instances.remove(&new) {
+            scene.active_film_instances.insert(into);
+        } else {
+            scene.active_film_instances.remove(&into);
+        }
         Self::mark_changed(scene, into);
         into
     }

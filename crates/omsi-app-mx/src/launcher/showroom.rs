@@ -1195,6 +1195,7 @@ fn lighting_for(
         0.0,
         0.0,
         settings.shadows,
+        settings.brightness,
         sky,
     );
     l.shadows = settings.shadows && daylight.altitude_deg > 2.0;
@@ -1267,6 +1268,7 @@ fn lathe(profile: &[Ring], centre: glam::Vec2) -> omsi_geometry::MeshData {
         }
     }
     omsi_geometry::MeshData {
+        wire_wind: Vec::new(),
         positions,
         normals,
         uvs,
